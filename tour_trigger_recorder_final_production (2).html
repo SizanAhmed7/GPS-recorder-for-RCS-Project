@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Hop On — Tour Trigger Recorder</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --red: #D0021B;
+    --dark: #111214;
+    --panel: #1A1C20;
+    --card: #22252B;
+    --border: #2E3138;
+    --text: #F0F1F3;
+    --muted: #7A7F8A;
+    --green: #22C55E;
+    --amber: #F59E0B;
+    --blue: #3B82F6;
+    --radius: 12px;
+  }
+
+  body {
+    background: var(--dark);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── HEADER ── */
+  header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 16px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .bus-icon {
+    width: 36px; height: 36px;
+    background: var(--red);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+  .brand-text h1 { font-size: 15px; font-weight: 700; letter-spacing: 0.3px; }
+  .brand-text p  { font-size: 11px; color: var(--muted); margin-top: 1px; }
+
+  .gps-badge {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11px; font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: var(--card);
+  }
+  .gps-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--muted);
+    transition: background 0.3s;
+  }
+  .gps-dot.active { background: var(--green); animation: pulse 1.5s infinite; }
+  .gps-dot.searching { background: var(--amber); animation: pulse 0.8s infinite; }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* ── LIVE COORD BAR ── */
+  .coord-bar {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+    font-size: 11px;
+  }
+  .coord-item label { color: var(--muted); display: block; margin-bottom: 2px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .coord-item span { font-family: 'SF Mono', 'Courier New', monospace; font-size: 12px; font-weight: 600; color: var(--blue); }
+
+  /* ── CLIP INFO ── */
+  .clip-info {
+    padding: 16px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+  .clip-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 6px; }
+  .clip-name-row { display: flex; align-items: center; justify-content: space-between; }
+  .clip-name { font-size: 18px; font-weight: 700; color: var(--text); }
+  .clip-counter { font-size: 13px; color: var(--muted); font-weight: 600; }
+
+  .clip-desc {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.5;
+    background: var(--card);
+    padding: 10px 12px;
+    border-radius: 8px;
+    border-left: 3px solid var(--red);
+  }
+
+  /* ── NAV BUTTONS ── */
+  .nav-row {
+    display: flex;
+    gap: 8px;
+    padding: 12px 16px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-btn {
+    flex: 1;
+    padding: 10px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .nav-btn:active { transform: scale(0.97); }
+  .nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+  .nav-btn.prev::before { content: "← "; }
+  .nav-btn.next::after  { content: " →"; }
+
+  /* ── BIG RECORD BUTTON ── */
+  .record-zone {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+    gap: 16px;
+  }
+
+  .record-btn {
+    width: 180px; height: 180px;
+    border-radius: 50%;
+    background: var(--red);
+    border: none;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow: 0 0 0 0 rgba(208,2,27,0.4);
+    transition: transform 0.1s, box-shadow 0.1s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .record-btn:active {
+    transform: scale(0.94);
+    box-shadow: 0 0 0 16px rgba(208,2,27,0.15);
+  }
+  .record-btn.recorded {
+    background: var(--green);
+    box-shadow: 0 0 0 0 rgba(34,197,94,0.4);
+  }
+  .record-btn .btn-icon { font-size: 52px; line-height: 1; }
+  .record-btn .btn-label { font-size: 13px; font-weight: 700; letter-spacing: 1px; color: white; text-transform: uppercase; }
+
+  .record-hint {
+    font-size: 13px;
+    color: var(--muted);
+    text-align: center;
+    max-width: 260px;
+    line-height: 1.5;
+  }
+
+  /* ── STATUS TOAST ── */
+  .toast {
+    position: fixed;
+    top: 80px; left: 50%; transform: translateX(-50%);
+    background: var(--green);
+    color: white;
+    font-size: 13px; font-weight: 700;
+    padding: 10px 20px;
+    border-radius: 24px;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+    z-index: 200;
+  }
+  .toast.show { opacity: 1; }
+
+  /* ── LOG PANEL ── */
+  .log-toggle {
+    padding: 12px 16px;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .log-panel {
+    background: var(--dark);
+    border-top: 1px solid var(--border);
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.3s ease;
+  }
+  .log-panel.open { max-height: 320px; overflow-y: auto; }
+
+  .log-entry {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: 28px 1fr auto;
+    gap: 8px;
+    align-items: start;
+    font-size: 12px;
+  }
+  .log-entry:last-child { border-bottom: none; }
+  .log-num {
+    width: 24px; height: 24px;
+    background: var(--red);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 800; color: white;
+    flex-shrink: 0;
+  }
+  .log-num.done { background: var(--green); }
+  .log-entry-name { font-weight: 600; line-height: 1.3; }
+  .log-entry-coord { font-family: monospace; font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .log-entry-time  { font-size: 10px; color: var(--muted); white-space: nowrap; }
+  .log-empty { padding: 20px 16px; color: var(--muted); font-size: 13px; text-align: center; }
+
+  /* ── EXPORT BUTTON ── */
+  .export-bar {
+    padding: 12px 16px;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 8px;
+  }
+  .export-btn {
+    flex: 1;
+    padding: 13px;
+    background: var(--blue);
+    color: white;
+    border: none;
+    border-radius: var(--radius);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .export-btn:active { opacity: 0.8; }
+  .export-btn.secondary { background: var(--card); border: 1px solid var(--border); color: var(--text); flex: 0 0 auto; padding: 13px 16px; font-size: 13px; }
+
+  .progress-bar-track {
+    height: 3px;
+    background: var(--border);
+  }
+  .progress-bar-fill {
+    height: 3px;
+    background: var(--red);
+    transition: width 0.3s;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="bus-icon">🚌</div>
+    <div class="brand-text">
+      <h1>Trigger Recorder</h1>
+      <p>Royal-City Sightseeing · CPH</p>
+    </div>
+  </div>
+  <div class="gps-badge">
+    <div class="gps-dot" id="gpsDot"></div>
+    <span id="gpsStatus">Waiting</span>
+  </div>
+</header>
+
+<div class="progress-bar-track">
+  <div class="progress-bar-fill" id="progressBar" style="width:0%"></div>
+</div>
+
+
+<div style="padding:12px 16px;background:#F59E0B;color:#111;font-size:12px;font-weight:700" id="gpsBanner">
+GPS Recording requires HTTPS and location permission.
+<button onclick="requestLocationPermission()" style="margin-left:8px;padding:6px 10px">Enable GPS</button>
+</div>
+<div class="coord-bar">
+
+  <div class="coord-item">
+    <label>Latitude</label>
+    <span id="dispLat">—</span>
+  </div>
+  <div class="coord-item">
+    <label>Longitude</label>
+    <span id="dispLon">—</span>
+  </div>
+  <div class="coord-item">
+    <label>Accuracy</label>
+    <span id="dispAcc">—</span>
+  </div>
+</div>
+
+<div class="clip-info">
+  <div class="clip-label">Now recording trigger for</div>
+  <div class="clip-name-row">
+    <div class="clip-name" id="clipName">Loading...</div>
+    <div class="clip-counter" id="clipCounter">0 / 55</div>
+  </div>
+  <div class="clip-desc" id="clipDesc">—</div>
+</div>
+
+<div class="nav-row">
+  <button class="nav-btn prev" id="prevBtn" onclick="navigate(-1)">Prev</button>
+  <button class="nav-btn next" id="nextBtn" onclick="navigate(1)">Next</button>
+</div>
+
+<div class="record-zone">
+  <button class="record-btn" id="recordBtn" onclick="recordTrigger()">
+    <span class="btn-icon">📍</span>
+    <span class="btn-label">TAP TO RECORD</span>
+  </button>
+  <p class="record-hint">Tap the button the moment the landmark comes into view. GPS coordinate is captured instantly.</p>
+</div>
+
+<div class="log-toggle" onclick="toggleLog()">
+  <span>📋 Recorded Triggers (<span id="logCount">0</span>)</span>
+  <span id="logArrow">▲</span>
+</div>
+<div class="log-panel" id="logPanel">
+  <div class="log-empty" id="logEmpty">No triggers recorded yet. Start the tour!</div>
+</div>
+
+<div class="export-bar">
+  <button class="export-btn" onclick="exportCSV()">⬇ Export CSV</button>
+  <button class="export-btn secondary" onclick="clearAll()">🗑</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── CLIP DATA ──
+const clips = [
+  { id: "U001IC1", name: "Copenhagen Central Station", desc: "History, opening date, Denmark's rail & public transport network" },
+  { id: "U002IC1", name: "Ny Carlsberg Glyptotek", desc: "Art museum by Carl Jacobsen — Egypt, Rome, Greece, Rodin collection" },
+  { id: "U004IC1", name: "Danish Culture & Happiness", desc: "UN happiness rankings, Danish history, Dannebrog flag, Greenland" },
+  { id: "U005IC1", name: "Famous Danes", desc: "Brahe, Kierkegaard, H.C. Andersen, Niels Bohr, Utzon, Laudrup..." },
+  { id: "U006IC1", name: "Tivoli Hotel", desc: "Denmark's first theme hotel — Kim Utzon design, Sky Bar, packages" },
+  { id: "MARRIOTT_ANNOUNCE", name: "🔔 Next Stop: Marriott Hotel", desc: "Announcement clip — trigger ~15 sec before Marriott stop. Derive from Casino Copenhagen (U012) coord shifted 15 sec earlier on Kalvebod Brygge approach. Do not add new recording — offset from U012." },
+  { id: "U008IC1", name: "Copenhagen Harbour Swimming", desc: "Clean water, Islands Brygge, life expectancy, breweries, smoking ban" },
+  { id: "U009IC1", name: "Danish Exports & Daylight", desc: "Exports, 17–19 hrs summer light, Midsummer, pepper lads tradition" },
+  { id: "U010IC1", name: "Kristallen (Nykredit HQ) ← LEFT", desc: "On the LEFT side — Eco-friendly award-winning expansion, Schmidt Hammer Lassen. (Previous script incorrectly said right — now corrected to left.)" },
+  { id: "U011IC1", name: "Langebro Bridge & Black Diamond", desc: "Drawbridge since 1886, Black Diamond Royal Library — black Zimbabwe granite" },
+  { id: "U012IC1", name: "Casino Copenhagen / Radisson Blu — FULL VERSION", desc: "Full version incl. “Next stop: Radisson Hotel” announcement. Largest casino in N. Europe, 24 tables, 140 slots, opened 1990. Trigger ~15 sec before Radisson stop (offset from U012 coord, same area as Marriott)." },
+  { id: "U013IC1", name: "Freetown Christiania", desc: "Hippie self-governed community, Pusher Street, founded 1971. ⚠️ ‘Next stop: Christiania’ stop announcement REMOVED from this clip — only the sightseeing narration plays." },
+  { id: "U014IC1", name: "Church of Our Saviour", desc: "Dutch Baroque, 90m serpentine spire, 400 steps counterclockwise, carillon" },
+  { id: "U016IC1", name: "Christianshavn — Little Amsterdam", desc: "Canals, Dutch-style houses, diverse neighbourhood, old merchant town" },
+  { id: "U017IC1", name: "Knippelsbro Bridge & Stock Exchange", desc: "Bridge named after Hans Knip, 17c Børsen with dragon-tail spire, 56m" },
+  { id: "U018IC1", name: "Christiansborg Palace — w/ Announcement", desc: "Incl. ‘Next stop: Christiansborg Palace’ announcement. Only building housing all 3 gov branches — Parliament, PM, Supreme Court. ⚠️ Record updated coordinate on this session (Børsgade 1, updated per 2026 route)." },
+  { id: "HOLMENS_KIRKE", name: "Holmens Kirke → RIGHT", desc: "Naval church on the RIGHT, immediately after Christiansborg Palace on Holmens Kanal. Record coordinate at point where church is visible to passengers." },
+  { id: "U019IC1", name: "National Bank, Nyhavn & Royal Theatre", desc: "Arne Jacobsen bank, Admiral Niels Juel statue, Olsen Gang, Nyhavn history" },
+  { id: "U021IC1", name: "Hotel D'Angleterre", desc: "Founded 1755, Churchill/Disney/MJ guests, smørrebrød open sandwiches" },
+  { id: "U022IC1", name: "Frederiksstaden (narrative)", desc: "Construction 1749, House of Oldenburg jubilee, citadel shooting lines" },
+  { id: "U023IC1", name: "Amalienborg Palace", desc: "4 Rococo palaces, octagonal courtyard, Frederick V statue, built 1749" },
+  { id: "U024IC1", name: "Marble Church (Frederiks Kirke)", desc: "145 years to build (1749–1894), 31m dome, largest in Scandinavia" },
+  { id: "U025IC1", name: "Gefion Fountain / A.P. Mærsk / Opera House", desc: "Mærsk HQ 'blue eyes', Opera House 2005 by Henning Larsen, St Alban's Church" },
+  { id: "U027IC1", name: "Kastellet (The Citadel)", desc: "Star-shaped pentagram fortress, German invasion 9 April 1940" },
+  { id: "U029IC1", name: "Kastellet Windmill", desc: "Built 1847, replaced 1718 mill, only remaining windmill in Copenhagen" },
+  { id: "U030IC1", name: "Swedish Church & Nyboder", desc: "Sankta Gertrud church 1908–11, Danish marriage age, cheap alcohol" },
+  { id: "U032IC1", name: "The Little Mermaid", desc: "Commissioned 1909 by Carl Jacobsen, sculptor Edvard Eriksen, 2010 Shanghai Expo" },
+  { id: "U034IC1", name: "Japanese Cherry Trees / Langelinie", desc: "200 cherry trees gift from Japanese baker Takagi 1967, 2km promenade" },
+  { id: "U035IC1", name: "Trekroner Fort (sea view)", desc: "Built 1713 from sunken ships, battles of 1801 & 1807, German WWII use" },
+  { id: "U036IC1", name: "Langelinie Cruise Pier / Wind Power", desc: "Polar bear statue, MS Jutlandia memorial, Copenhagen founding by Absalon" },
+  { id: "U038IC1", name: "Danish Colonial Warehouses", desc: "Tranquebar, Ghana Gold Coast, Danish West Indies sold to USA 1917 for $25M" },
+  { id: "U039IC1", name: "Denmark-Sweden Wars / Social Welfare", desc: "Last war 1657, pension system, 5 weeks holiday, flex work culture" },
+  { id: "U041IC1", name: "Copenhagen Free Port (Frihavn)", desc: "Built 1891–94, cruise hub, warehouse 12 with sandstone carvings, Christine statue" },
+  { id: "U042IC1", name: "Østerbro — Latte District", desc: "Copenhagen's wealthiest area, Mærsk/UNESCO offices, 'bro' street origins" },
+  { id: "U043IC1", name: "Nyboder — Yellow Naval Houses", desc: "King Christian IV, built for sailors, exotic street names (Elephant St...)" },
+  { id: "U044IC1", name: "National Gallery (SMK) & Rosenborg Castle", desc: "SMK — 9,000 paintings; Rosenborg — crown jewels, built 1606–1634" },
+  { id: "U046IC1", name: "Copenhagen Quality of Life", desc: "443 islands, 14 Nobel laureates, lowest income inequality, 49% avg tax" },
+  { id: "U047IC1", name: "Botanical Garden", desc: "Founded 1874 by Carl Jacobsen, 2.3 hectares, palm house, rhododendrons" },
+  { id: "U048IC1", name: "'Wonderful Copenhagen' / Preservation", desc: "Danny Kaye 1952 film, correct pronunciation Kø-pen-hay-gun" },
+  { id: "U049IC1", name: "Cycling Culture / Noma / Viking Origins", desc: "390km bike paths, Noma world's best 2010–12, city founded 1167 by Absalon" },
+  { id: "U050IC1", name: "Copenhagen Introduction (narrative)", desc: "Metropolis but intimate, Øresund views, Sweden just minutes away" },
+  { id: "U051IC1", name: "Jarmers Tower / Lion & Lioness Sculpture", desc: "Medieval tower 1259, Auguste Cain sculpture, lion & lioness over boar 1879" },
+  { id: "U052IC1", name: "Old Rampart / Medieval Fortification", desc: "Old rampart ring enclosing medieval city since 1100s" },
+  { id: "U054IC1", name: "Rådhuspladsen — City Hall Square", desc: "Weather girls, Lurblæserne, Strøget pedestrian street, Absalon statue, H.C. Andersen" },
+  { id: "U055IC1", name: "Tivoli Gardens (return to start)", desc: "World's 2nd oldest park (1843), wooden roller coaster, Disney inspiration" }
+];
+
+// ── STATE ──
+let currentIndex = 0;
+let currentLat = null;
+let currentLon = null;
+let currentAcc = null;
+let recorded = JSON.parse(localStorage.getItem('tourTriggers') || '{}');
+let logOpen = false;
+let watchId = null;
+
+// ── GPS ──
+function startGPS() {
+  if (!navigator.geolocation) {
+    document.getElementById('gpsStatus').textContent = 'No GPS';
+    return;
+  }
+  const dot = document.getElementById('gpsDot');
+  dot.className = 'gps-dot searching';
+  document.getElementById('gpsStatus').textContent = 'Searching';
+
+  watchId = navigator.geolocation.watchPosition(
+    pos => {
+      currentLat = pos.coords.latitude;
+      currentLon = pos.coords.longitude;
+      currentAcc = pos.coords.accuracy;
+
+      document.getElementById('dispLat').textContent = currentLat.toFixed(6);
+      document.getElementById('dispLon').textContent = currentLon.toFixed(6);
+      
+const accEl = document.getElementById('dispAcc');
+accEl.textContent = currentAcc ? Math.round(currentAcc) + 'm' : '—';
+if(currentAcc <= 10) accEl.style.color='#22C55E';
+else if(currentAcc <= 20) accEl.style.color='#F59E0B';
+else accEl.style.color='#EF4444';
+
+
+      dot.className = 'gps-dot active';
+      document.getElementById('gpsStatus').textContent = 'Live';
+    },
+    err => {
+      dot.className = 'gps-dot';
+      document.getElementById('gpsStatus').textContent = 'Error';
+      console.warn('GPS error:', err);
+    },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+  );
+}
+
+// ── RENDER ──
+function render() {
+  const clip = clips[currentIndex];
+  document.getElementById('clipName').textContent = clip.name;
+  document.getElementById('clipDesc').textContent = clip.desc;
+  document.getElementById('clipCounter').textContent = `${currentIndex + 1} / ${clips.length}`;
+
+  document.getElementById('prevBtn').disabled = currentIndex === 0;
+  document.getElementById('nextBtn').disabled = currentIndex === clips.length - 1;
+
+  const btn = document.getElementById('recordBtn');
+  if (recorded[currentIndex]) {
+    btn.className = 'record-btn recorded';
+    btn.querySelector('.btn-icon').textContent = '✅';
+    btn.querySelector('.btn-label').textContent = 'RECORDED';
+  } else {
+    btn.className = 'record-btn';
+    btn.querySelector('.btn-icon').textContent = '📍';
+    btn.querySelector('.btn-label').textContent = 'TAP TO RECORD';
+  }
+
+  const done = Object.keys(recorded).length;
+  document.getElementById('progressBar').style.width = (done / clips.length * 100) + '%';
+  document.getElementById('logCount').textContent = done;
+}
+
+// ── NAVIGATE ──
+function navigate(dir) {
+  const next = currentIndex + dir;
+  if (next < 0 || next >= clips.length) return;
+  currentIndex = next;
+  render();
+}
+
+// ── RECORD ──
+function recordTrigger() {
+  if (!currentLat || !currentLon) {
+    showToast('⚠️ No GPS fix yet — wait for signal', '#F59E0B');
+    return;
+  }
+
+  const now = new Date();
+  const timeStr = now.toTimeString().slice(0, 8);
+
+  recorded[currentIndex] = {
+    lat: currentLat,
+    lon: currentLon,
+    acc: currentAcc,
+    time: timeStr,
+    clip: clips[currentIndex]
+  };
+
+  localStorage.setItem('tourTriggers', JSON.stringify(recorded));
+  render();
+  refreshLog();
+
+  showToast(`📍 ${clips[currentIndex].name} — saved!`, '#22C55E');
+
+  // Auto-advance after 1.2s if not last
+  if (currentIndex < clips.length - 1) {
+    setTimeout(() => navigate(1), 1200);
+  }
+}
+
+// ── LOG ──
+function refreshLog() {
+  const panel = document.getElementById('logPanel');
+  const empty = document.getElementById('logEmpty');
+  const entries = Object.entries(recorded).sort((a, b) => Number(a[0]) - Number(b[0]));
+
+  if (entries.length === 0) {
+    panel.innerHTML = '<div class="log-empty">No triggers recorded yet. Start the tour!</div>';
+    return;
+  }
+
+  panel.innerHTML = entries.map(([idx, r]) => `
+    <div class="log-entry">
+      <div class="log-num done">${Number(idx) + 1}</div>
+      <div>
+        <div class="log-entry-name">${r.clip.id} — ${r.clip.name}</div>
+        <div class="log-entry-coord">${r.lat.toFixed(6)}, ${r.lon.toFixed(6)} · ±${r.acc ? Math.round(r.acc) : '?'}m</div>
+      </div>
+      <div class="log-entry-time">${r.time}</div>
+    </div>
+  `).join('');
+
+  document.getElementById('logCount').textContent = entries.length;
+}
+
+function toggleLog() {
+  logOpen = !logOpen;
+  document.getElementById('logPanel').classList.toggle('open', logOpen);
+  document.getElementById('logArrow').textContent = logOpen ? '▼' : '▲';
+}
+
+// ── EXPORT CSV ──
+function exportCSV() {
+  const entries = Object.entries(recorded).sort((a, b) => Number(a[0]) - Number(b[0]));
+  if (entries.length === 0) {
+    showToast('Nothing recorded yet!', '#F59E0B');
+    return;
+  }
+
+  const header = 'Sequence,Clip ID,Landmark Name,Trigger Lat,Trigger Lon,GPS Accuracy (m),Recorded At\n';
+  const rows = entries.map(([idx, r], i) =>
+    `${i + 1},${r.clip.id},"${r.clip.name}",${r.lat.toFixed(7)},${r.lon.toFixed(7)},${r.acc ? Math.round(r.acc) : ''},${r.time}`
+  ).join('\n');
+
+  const blob = new Blob([header + rows], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `CPH_Tour_Triggers_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('CSV downloaded!', '#3B82F6');
+}
+
+// ── CLEAR ──
+function clearAll() {
+  if (!confirm('Clear all recorded triggers? This cannot be undone.')) return;
+  recorded = {};
+  localStorage.removeItem('tourTriggers');
+  localStorage.setItem('tourTriggers', JSON.stringify(recorded));
+  render();
+  refreshLog();
+  showToast('All cleared', '#7A7F8A');
+}
+
+// ── TOAST ──
+function showToast(msg, color = '#22C55E') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = color;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+
+async function requestLocationPermission() {
+  if (location.protocol !== 'https:' && location.hostname !== 'localhost') {
+    alert('This app must be hosted over HTTPS.');
+    return;
+  }
+  try {
+    await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:10000}));
+    document.getElementById('gpsBanner').style.display='none';
+    startGPS();
+  } catch(e) {
+    alert('Location permission denied.');
+  }
+}
+
+// Resume at first unrecorded stop
+function resumeTour() {
+  for (let i=0;i<clips.length;i++) {
+    if (!recorded[i]) { currentIndex=i; break; }
+  }
+}
+
+// ── INIT ──
+resumeTour();
+render();
+refreshLog();
+
+</script>
+</body>
+</html>
